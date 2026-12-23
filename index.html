@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Image Match Finder</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; }
+    button { padding: 10px 16px; margin-top: 12px; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 12px; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Image Match Finder</h1>
+  <input id="fileInput" type="file" accept="image/*" />
+  <br />
+  <button id="searchBtn" type="button">Find Matches</button>
+  <div id="results"></div>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const searchBtn = document.getElementById("searchBtn");
+    const results = document.getElementById("results");
+
+    searchBtn.addEventListener("click", async () => {
+      const file = fileInput.files[0];
+      if (!file) return alert("Pick an image first.");
+      results.textContent = "Uploading and searching...";
+
+      const formData = new FormData();
+      formData.append("image", file);
+
+      const upRes = await fetch("/api/upload", { method: "POST", body: formData });
+      const upData = await upRes.json();
+      if (!upRes.ok || !upData.image_id) {
+        results.textContent = "Upload failed.";
+        return;
+      }
+
+      const searchRes = await fetch(`/api/search?image_id=${encodeURIComponent(upData.image_id)}`);
+      const data = await searchRes.json();
+      const matches = data.visual_matches || data.exact_matches || [];
+
+      results.innerHTML = matches.length
+        ? matches.slice(0, 15).map(m => `
+            <div class="card">
+              <div><strong>${m.title || "Match"}</strong></div>
+              <div>${m.source || ""}</div>
+              ${m.link ? `<a href="${m.link}" target="_blank" rel="noopener">Open source</a>` : ""}
+            </div>
+          `).join("")
+        : "No public matches returned.";
+    });
+  </script>
+</body>
+</html>
